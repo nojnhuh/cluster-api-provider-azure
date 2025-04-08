@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - ../../../../../../templates/test/ci/prow-aks-aso
-- ../../../../../../templates/flavors/aks-aso/credentials.yaml
+- ../../../../../../templates/asoapi-creds/credentials.yaml
 patches:
 - path: ../../upgrade/patches/aks-name.yaml
   target:
