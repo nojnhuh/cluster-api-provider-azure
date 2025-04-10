@@ -21,6 +21,8 @@ import (
 
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/types"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	infrav1alphaexp "sigs.k8s.io/cluster-api-provider-azure/exp/api/v1alpha1"
 )
@@ -35,6 +37,56 @@ func TestAzureASOClusterTemplateWebhookValidateCreate(t *testing.T) {
 			name:               "empty",
 			asoClusterTemplate: &infrav1alphaexp.AzureASOClusterTemplate{},
 			matchErrs:          Not(HaveOccurred()),
+		},
+		{
+			name: "missing JSON patch fields",
+			asoClusterTemplate: &infrav1alphaexp.AzureASOClusterTemplate{
+				Spec: infrav1alphaexp.AzureASOClusterTemplateSpec{
+					Template: infrav1alphaexp.AzureASOClusterTemplateResource{
+						Spec: infrav1alphaexp.AzureASOClusterTemplateResourceSpec{
+							Patches: []infrav1alphaexp.ResourcesPatch{
+								{
+									JSONPatches: []infrav1alphaexp.JSONPatch{
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/"},
+									},
+								},
+								{
+									JSONPatches: []infrav1alphaexp.JSONPatch{
+										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/"},
+									},
+								},
+								{
+									JSONPatches: []infrav1alphaexp.JSONPatch{
+										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/"},
+									},
+								},
+								{
+									JSONPatches: []infrav1alphaexp.JSONPatch{
+										{Op: infrav1alphaexp.JSONPatchOpMove, Path: "/", From: "/"},
+										{Op: infrav1alphaexp.JSONPatchOpMove, Path: "/"},
+									},
+								},
+								{
+									JSONPatches: []infrav1alphaexp.JSONPatch{
+										{Op: infrav1alphaexp.JSONPatchOpCopy, Path: "/", From: "/"},
+										{Op: infrav1alphaexp.JSONPatchOpCopy, Path: "/"},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			matchErrs: ConsistOf(
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(1).Child("value"), "required for \"add\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(1).Child("jsonPatches").Index(1).Child("value"), "required for \"replace\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(2).Child("jsonPatches").Index(1).Child("value"), "required for \"test\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(3).Child("jsonPatches").Index(1).Child("from"), "required for \"move\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(4).Child("jsonPatches").Index(1).Child("from"), "required for \"copy\" operations")),
+			),
 		},
 	}
 
