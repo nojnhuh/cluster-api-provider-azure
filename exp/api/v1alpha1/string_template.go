@@ -33,6 +33,16 @@ func AzureASOClusterJSONPatchValueFromTemplateData(self *AzureASOCluster, cluste
 	return buildTemplateData(objs)
 }
 
+// StringValueTemplateData returns the data passed to [StringValue] templates.
+func StringValueTemplateData(self any) (any, error) {
+	objs := make(map[string]any)
+	if self != nil {
+		// TODO: this should derive the API version somehow.
+		objs["selfV1alpha1"] = self
+	}
+	return buildTemplateData(objs)
+}
+
 func buildTemplateData(objs map[string]any) (any, error) {
 	data := map[string]any{}
 
