@@ -23,6 +23,7 @@ import (
 	"github.com/onsi/gomega/types"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
+	"k8s.io/utils/ptr"
 
 	infrav1alphaexp "sigs.k8s.io/cluster-api-provider-azure/exp/api/v1alpha1"
 )
@@ -47,19 +48,24 @@ func TestAzureASOClusterTemplateWebhookValidateCreate(t *testing.T) {
 							Patches: []infrav1alphaexp.ResourcesPatch{
 								{
 									JSONPatches: []infrav1alphaexp.JSONPatch{
-										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`value`)}},
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", ValueFrom: &infrav1alphaexp.JSONPatchValueFrom{Template: ptr.To("template")}},
 										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/"},
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", ValueFrom: &infrav1alphaexp.JSONPatchValueFrom{Template: ptr.To("{{")}},
+										{Op: infrav1alphaexp.JSONPatchOpAdd, Path: "/", ValueFrom: &infrav1alphaexp.JSONPatchValueFrom{}},
 									},
 								},
 								{
 									JSONPatches: []infrav1alphaexp.JSONPatch{
-										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`value`)}},
+										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/", ValueFrom: &infrav1alphaexp.JSONPatchValueFrom{Template: ptr.To("template")}},
 										{Op: infrav1alphaexp.JSONPatchOpReplace, Path: "/"},
 									},
 								},
 								{
 									JSONPatches: []infrav1alphaexp.JSONPatch{
-										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`7`)}},
+										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/", Value: &apiextensionsv1.JSON{Raw: []byte(`value`)}},
+										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/", ValueFrom: &infrav1alphaexp.JSONPatchValueFrom{Template: ptr.To("template")}},
 										{Op: infrav1alphaexp.JSONPatchOpTest, Path: "/"},
 									},
 								},
@@ -81,9 +87,11 @@ func TestAzureASOClusterTemplateWebhookValidateCreate(t *testing.T) {
 				},
 			},
 			matchErrs: ConsistOf(
-				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(1).Child("value"), "required for \"add\" operations")),
-				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(1).Child("jsonPatches").Index(1).Child("value"), "required for \"replace\" operations")),
-				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(2).Child("jsonPatches").Index(1).Child("value"), "required for \"test\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(2), "one of \"value\" or \"valueFrom\" is required for \"add\" operations")),
+				MatchError(field.Invalid(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(3).Child("valueFrom", "template"), "{{", "template: tpl:1: unclosed action")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(4).Child("valueFrom"), "must set exactly one of `template`")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(1).Child("jsonPatches").Index(2), "one of \"value\" or \"valueFrom\" is required for \"replace\" operations")),
+				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(2).Child("jsonPatches").Index(2), "one of \"value\" or \"valueFrom\" is required for \"test\" operations")),
 				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(3).Child("jsonPatches").Index(1).Child("from"), "required for \"move\" operations")),
 				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(4).Child("jsonPatches").Index(1).Child("from"), "required for \"copy\" operations")),
 			),
