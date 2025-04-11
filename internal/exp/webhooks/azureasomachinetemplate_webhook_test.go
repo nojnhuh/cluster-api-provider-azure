@@ -59,6 +59,28 @@ func TestAzureASOMachineTemplateWebhookValidateCreate(t *testing.T) {
 				MatchError(field.Required(field.NewPath("spec", "template", "spec", "patches").Index(0).Child("jsonPatches").Index(1).Child("from"), "required for \"copy\" operations")),
 			),
 		},
+		{
+			name: "valid providerIDSource",
+			asoMachineTemplate: &infrav1alphaexp.AzureASOMachineTemplate{
+				Spec: infrav1alphaexp.AzureASOMachineTemplateSpec{
+					Template: infrav1alphaexp.AzureASOMachineTemplateResource{
+						Spec: infrav1alphaexp.AzureASOMachineTemplateResourceSpec{
+							ProviderIDSource: &infrav1alphaexp.StringSource{
+								ConfigMap: &infrav1alphaexp.ConfigMapReference{
+									Name: infrav1alphaexp.StringValue{
+										Value: new("provider-id-configmap"),
+									},
+									Key: infrav1alphaexp.StringValue{
+										Value: new("provider-id"),
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			matchErrs: Not(HaveOccurred()),
+		},
 	}
 
 	for _, test := range tests {

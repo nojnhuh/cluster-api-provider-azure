@@ -412,6 +412,13 @@ metadata:
 spec:
   template:
     spec:
+      providerIDSource:
+        configMap:
+          name:
+            template: |-
+              {{ .selfV1alpha1.metadata.name }}
+          key:
+            value: provider-id
       patches:
       - selectors:
         - kind: VirtualMachine
@@ -438,6 +445,11 @@ spec:
               {{ .selfV1alpha1.metadata.name }}
         - op: add
           path: /spec/operatorSpec/configMapExpressions/0/name
+          valueFrom:
+            template: |-
+              {{ .selfV1alpha1.metadata.name }}
+        - op: add
+          path: /spec/operatorSpec/configMapExpressions/1/name
           valueFrom:
             template: |-
               {{ .selfV1alpha1.metadata.name }}
@@ -499,6 +511,17 @@ spec:
             - key: identity-principal-id
               value: |
                 self.status.identity.principalId
+            - key: provider-id
+              # This expression handles cases where the resource group name portion of the
+              # VM's id contains uppercase letters, which cloud-provider-azure converts to
+              # lowercase when calculating the Node's spec.providerID. When it is known that
+              # the resource group name does not contain uppercase letters, this can be
+              # simplified to:
+              #
+              #     "azure://"+self.status.id
+              #
+              value: |
+                "azure://" + self.status.id.replace("/resourceGroups/${CLUSTER_NAME}/", "/resourceGroups/" + "${CLUSTER_NAME}".lowerAscii() + "/", 1)
       - apiVersion: network.azure.com/v1api20240301
         kind: NetworkInterface
         spec:
