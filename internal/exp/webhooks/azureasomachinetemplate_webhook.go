@@ -76,5 +76,8 @@ func validateAzureASOMachineTemplateResource(path *field.Path, template infrav1a
 func validateAzureASOMachineTemplateResourceSpec(path *field.Path, spec infrav1alphaexp.AzureASOMachineTemplateResourceSpec) field.ErrorList {
 	var allErrs field.ErrorList
 	allErrs = append(allErrs, validateResourcesPatches(path.Child("patches"), spec.Patches)...)
+	if spec.ProviderIDSource != nil {
+		allErrs = append(allErrs, validateStringSource(path.Child("providerIDSource"), *spec.ProviderIDSource)...)
+	}
 	return allErrs
 }
