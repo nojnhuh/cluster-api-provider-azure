@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/types"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	infrav1alphaexp "sigs.k8s.io/cluster-api-provider-azure/exp/api/v1alpha1"
 )
@@ -35,6 +36,26 @@ func TestAzureASOMachineWebhookValidateCreate(t *testing.T) {
 			name:       "empty",
 			asoMachine: &infrav1alphaexp.AzureASOMachine{},
 			matchErrs:  Not(HaveOccurred()),
+		},
+		{
+			name: "missing JSON patch fields",
+			asoMachine: &infrav1alphaexp.AzureASOMachine{
+				Spec: infrav1alphaexp.AzureASOMachineSpec{
+					AzureASOMachineTemplateResourceSpec: infrav1alphaexp.AzureASOMachineTemplateResourceSpec{
+						Patches: []infrav1alphaexp.ResourcesPatch{
+							{
+								JSONPatches: []infrav1alphaexp.JSONPatch{
+									{Op: infrav1alphaexp.JSONPatchOpCopy, Path: "/", From: "/"},
+									{Op: infrav1alphaexp.JSONPatchOpCopy, Path: "/"},
+								},
+							},
+						},
+					},
+				},
+			},
+			matchErrs: ConsistOf(
+				MatchError(field.Required(field.NewPath("spec", "patches").Index(0).Child("jsonPatches").Index(1).Child("from"), "required for \"copy\" operations")),
+			),
 		},
 	}
 

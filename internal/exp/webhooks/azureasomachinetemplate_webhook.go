@@ -73,7 +73,8 @@ func validateAzureASOMachineTemplateResource(path *field.Path, template infrav1a
 	return allErrs
 }
 
-func validateAzureASOMachineTemplateResourceSpec(_ *field.Path, _ infrav1alphaexp.AzureASOMachineTemplateResourceSpec) field.ErrorList {
+func validateAzureASOMachineTemplateResourceSpec(path *field.Path, spec infrav1alphaexp.AzureASOMachineTemplateResourceSpec) field.ErrorList {
 	var allErrs field.ErrorList
+	allErrs = append(allErrs, validateResourcesPatches(path.Child("patches"), spec.Patches)...)
 	return allErrs
 }
