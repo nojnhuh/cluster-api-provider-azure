@@ -238,9 +238,15 @@ rules:
   - network.azure.com
   resources:
   - bastionhosts
+  - loadbalancers
+  - loadbalancersinboundnatrules
   - natgateways
+  - networksecuritygroups
+  - networksecuritygroupssecurityrules
   - privateendpoints
   - privatelinkservices
+  - publicipaddresses
+  - routetables
   - virtualnetworks
   - virtualnetworkssubnets
   verbs:
@@ -255,9 +261,15 @@ rules:
   - network.azure.com
   resources:
   - bastionhosts/status
+  - loadbalancers/status
+  - loadbalancersinboundnatrules/status
   - natgateways/status
+  - networksecuritygroups/status
+  - networksecuritygroupssecurityrules/status
   - privateendpoints/status
   - privatelinkservices/status
+  - publicipaddresses/status
+  - routetables/status
   - virtualnetworks/status
   - virtualnetworkssubnets/status
   verbs:
