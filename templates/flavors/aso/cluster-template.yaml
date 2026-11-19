@@ -6,7 +6,6 @@ metadata:
   namespace: default
   labels:
     nvidia-gpu-operator: "true"
-    nvidia-dra-driver: "true"
     kueue: "true"
     kuberay: "true"
 spec:
@@ -776,37 +775,17 @@ spec:
   releaseName: gpu-operator
   repoURL: https://helm.ngc.nvidia.com/nvidia
   valuesTemplate: |-
-    devicePlugin:
-      enabled: false
-    migManager:
-      env:
-        - name: WITH_REBOOT
-          value: "true"
-  version: v26.3.1
----
-apiVersion: addons.cluster.x-k8s.io/v1alpha1
-kind: HelmChartProxy
-metadata:
-  name: dra-driver-nvidia-gpu
-  namespace: default
-spec:
-  clusterSelector:
-    matchLabels:
-      nvidia-dra-driver: "true"
-  chartName: dra-driver-nvidia-gpu
-  namespace: dra-driver-nvidia-gpu
-  releaseName: dra-driver-nvidia-gpu
-  repoURL: oci://registry.k8s.io/dra-driver-nvidia/charts # upstream builds
-  # repoURL: oci://jondev.azurecr.io/nvidia # custom builds
-  valuesTemplate: |-
-    gpuResourcesEnabledOverride: true
-    nvidiaDriverRoot: /run/nvidia/driver # The default "/" works for AKS
-
-    # Custom builds
-    # image:
-    #   repository: jondev.azurecr.io/nvidia/k8s-dra-driver-gpu
-    #   pullPolicy: Always
-  version: ^0.4
+    # Required for DRA driver
+    clusterPolicy:
+      deployCR: false
+    driver:
+      manager:
+        version: v0.13.0 # https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/release-notes.html#v26-7-3-driver-manager-override
+      nvidiaDriverCRD:
+        enabled: true
+    gpuCluster:
+      deployCR: true
+  version: v26.7.3
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
@@ -821,15 +800,11 @@ spec:
   namespace: kueue-system
   releaseName: kueue
   repoURL: oci://registry.k8s.io/kueue/charts
-  version: ^0.17
+  version: ^0.20
   valuesTemplate: |-
-    controllerManager:
-      featureGates:
-        - name: DynamicResourceAllocation
-          enabled: true
     managerConfig:
       controllerManagerConfigYaml: |-
-        apiVersion: config.kueue.x-k8s.io/v1beta1
+        apiVersion: config.kueue.x-k8s.io/v1beta2
         kind: Configuration
         resources:
           deviceClassMappings:
@@ -851,7 +826,7 @@ spec:
   releaseName: kuberay-operator
   repoURL: https://ray-project.github.io/kuberay-helm
   valuesTemplate: ""
-  version: ^1.6
+  version: ^1.7
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
@@ -867,39 +842,53 @@ spec:
   releaseName: raycluster
   repoURL: https://ray-project.github.io/kuberay-helm
   valuesTemplate: |-
-    # head and worker pods getting OOMKilled
     head:
       resources:
-        limits: null
         claims:
         - name: gpu
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: gpu
     worker:
-      disabled: true
-  version: ^1.6
-# The RayCluster also requires a ResourceClaim:
-# kubectl apply --server-side -f- <<EOF
-# apiVersion: resource.k8s.io/v1
-# kind: ResourceClaim
-# metadata:
-#   name: gpu
-# spec:
-#   devices:
-#     requests:
-#       - name: gpu
-#         exactly:
-#           deviceClassName: gpu.nvidia.com
-#           count: 1
-# ---
-# apiVersion: ray.io/v1
-# kind: RayCluster
-# metadata:
-#   name: raycluster-kuberay
-#   namespace: default
-# spec:
-#   headGroupSpec:
-#     template:
-#       spec:
-#         resourceClaims:
-#           - name: gpu
-#             resourceClaimName: gpu
-# EOF
+      resources:
+        claims:
+        - name: gpu
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: gpu
+  version: ^1.7
+---
+apiVersion: addons.cluster.x-k8s.io/v1beta2
+kind: ClusterResourceSet
+metadata:
+  name: gpu-resource-claim-template
+  namespace: default
+spec:
+  strategy: ApplyOnce # ResourceClaimTemplates are immutable
+  clusterSelector:
+    matchLabels:
+      kuberay: "true"
+  resources:
+    - name: gpu-resource-claim-template
+      kind: ConfigMap
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gpu-resource-claim-template
+  namespace: default
+data:
+  gpu.yaml: |
+    apiVersion: resource.k8s.io/v1
+    kind: ResourceClaimTemplate
+    metadata:
+      name: gpu
+      namespace: default
+    spec:
+      spec:
+        devices:
+          requests:
+            - name: gpu
+              exactly:
+                deviceClassName: gpu.nvidia.com
+                count: 1

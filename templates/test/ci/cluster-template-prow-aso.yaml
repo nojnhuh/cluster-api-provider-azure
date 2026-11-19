@@ -6,7 +6,6 @@ metadata:
     cni: calico
     kuberay: "true"
     kueue: "true"
-    nvidia-dra-driver: "true"
     nvidia-gpu-operator: "true"
   name: ${CLUSTER_NAME}
   namespace: default
@@ -744,36 +743,17 @@ spec:
   releaseName: gpu-operator
   repoURL: https://helm.ngc.nvidia.com/nvidia
   valuesTemplate: |-
-    devicePlugin:
-      enabled: false
-    migManager:
-      env:
-        - name: WITH_REBOOT
-          value: "true"
-  version: v26.3.1
----
-apiVersion: addons.cluster.x-k8s.io/v1alpha1
-kind: HelmChartProxy
-metadata:
-  name: dra-driver-nvidia-gpu
-  namespace: default
-spec:
-  chartName: dra-driver-nvidia-gpu
-  clusterSelector:
-    matchLabels:
-      nvidia-dra-driver: "true"
-  namespace: dra-driver-nvidia-gpu
-  releaseName: dra-driver-nvidia-gpu
-  repoURL: oci://registry.k8s.io/dra-driver-nvidia/charts
-  valuesTemplate: |-
-    gpuResourcesEnabledOverride: true
-    nvidiaDriverRoot: /run/nvidia/driver # The default "/" works for AKS
-
-    # Custom builds
-    # image:
-    #   repository: jondev.azurecr.io/nvidia/k8s-dra-driver-gpu
-    #   pullPolicy: Always
-  version: ^0.4
+    # Required for DRA driver
+    clusterPolicy:
+      deployCR: false
+    driver:
+      manager:
+        version: v0.13.0 # https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/release-notes.html#v26-7-3-driver-manager-override
+      nvidiaDriverCRD:
+        enabled: true
+    gpuCluster:
+      deployCR: true
+  version: v26.7.3
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
@@ -789,20 +769,16 @@ spec:
   releaseName: kueue
   repoURL: oci://registry.k8s.io/kueue/charts
   valuesTemplate: |-
-    controllerManager:
-      featureGates:
-        - name: DynamicResourceAllocation
-          enabled: true
     managerConfig:
       controllerManagerConfigYaml: |-
-        apiVersion: config.kueue.x-k8s.io/v1beta1
+        apiVersion: config.kueue.x-k8s.io/v1beta2
         kind: Configuration
         resources:
           deviceClassMappings:
             - name: gpu
               deviceClassNames:
                 - gpu.nvidia.com
-  version: ^0.17
+  version: ^0.20
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
@@ -818,7 +794,7 @@ spec:
   releaseName: kuberay-operator
   repoURL: https://ray-project.github.io/kuberay-helm
   valuesTemplate: ""
-  version: ^1.6
+  version: ^1.7
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
@@ -834,15 +810,56 @@ spec:
   releaseName: raycluster
   repoURL: https://ray-project.github.io/kuberay-helm
   valuesTemplate: |-
-    # head and worker pods getting OOMKilled
     head:
       resources:
-        limits: null
         claims:
         - name: gpu
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: gpu
     worker:
-      disabled: true
-  version: ^1.6
+      resources:
+        claims:
+        - name: gpu
+      resourceClaims:
+      - name: gpu
+        resourceClaimTemplateName: gpu
+  version: ^1.7
+---
+apiVersion: addons.cluster.x-k8s.io/v1beta2
+kind: ClusterResourceSet
+metadata:
+  name: gpu-resource-claim-template
+  namespace: default
+spec:
+  clusterSelector:
+    matchLabels:
+      kuberay: "true"
+  resources:
+  - kind: ConfigMap
+    name: gpu-resource-claim-template
+  strategy: ApplyOnce
+---
+apiVersion: v1
+data:
+  gpu.yaml: |
+    apiVersion: resource.k8s.io/v1
+    kind: ResourceClaimTemplate
+    metadata:
+      name: gpu
+      namespace: default
+    spec:
+      spec:
+        devices:
+          requests:
+            - name: gpu
+              exactly:
+                deviceClassName: gpu.nvidia.com
+                count: 1
+kind: ConfigMap
+metadata:
+  name: gpu-resource-claim-template
+  namespace: default
 ---
 apiVersion: addons.cluster.x-k8s.io/v1alpha1
 kind: HelmChartProxy
