@@ -1,0 +1,11 @@
+apiVersion: cluster.x-k8s.io/v1beta1
+kind: Cluster
+metadata:
+  name: ${CLUSTER_NAME}
+spec:
+  clusterNetwork:
+    pods:
+      # This depends on CNI configuration which is defined separately from these
+      # templates.
+      cidrBlocks:
+      - 192.168.0.0/16

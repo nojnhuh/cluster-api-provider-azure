@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - azurecluster.yaml
+components:
+  - ../../identity
+patches:
+  - path: patches/cluster-infrastructure-ref.yaml
+  - path: patches/cluster-pod-cidr.yaml
